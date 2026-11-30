@@ -629,41 +629,213 @@ function currentDraftInvoice(){
 async function downloadInvoicePdf(invoice,customer){
   if(!window.jspdf?.jsPDF)return toast('PDF library could not load. Check your internet connection.');
   if(!invoice.lines?.some(line=>Number(line.rate)>0))return toast('Add an item with a price');
-  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),ink=[16,27,49],muted=[86,101,122],line=[203,213,225],soft=[241,245,249];
-  const right=196;let y=12;
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
+  const navy=[24,58,112],ink=[15,23,42],muted=[100,116,139],line=[203,213,225],soft=[241,245,249];
+  const left=14,right=196,fullW=right-left;
   const biz=getActiveBusiness();
+  const inr=n=>'INR '+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const wrapped=(text,width)=>doc.splitTextToSize(String(text||''),width);
+  let y=15;
 
+  // Header
   if(biz.logo){
     try{
       const logoInfo=await getLogoImageInfo(biz.logo);
-      doc.addImage(logoInfo.url,'PNG',14,y,logoInfo.width,logoInfo.height);
+      doc.addImage(logoInfo.url,'PNG',left,y-3,logoInfo.width,logoInfo.height);
+      const textX=left+logoInfo.width+4;
+      doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(biz.name.toUpperCase(),textX,y+5);
+      doc.setTextColor(...muted);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Technical & On-Site Engineering Support Services',textX,y+11);
     }catch{
-      doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(biz.name.toUpperCase(),14,y+10);
+      doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(biz.name.toUpperCase(),left,y+5);
+      doc.setTextColor(...muted);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Technical & On-Site Engineering Support Services',left,y+11);
     }
   }else{
-    doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(biz.name.toUpperCase(),14,y+10);
+    doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(biz.name.toUpperCase(),left,y+5);
+    doc.setTextColor(...muted);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Technical & On-Site Engineering Support Services',left,y+11);
   }
+  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('TAX INVOICE',right,y+4,{align:'right'});
+  doc.setTextColor(...muted);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('ORIGINAL FOR RECIPIENT',right,y+10,{align:'right'});
+  y=34;
+  doc.setDrawColor(...line);doc.setLineWidth(0.4);doc.line(left,y,right,y);
+  y+=5;
 
-  doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text('TAX INVOICE',right,y+9,{align:'right'});doc.setFontSize(8);doc.text('ORIGINAL FOR RECIPIENT',right,y+15,{align:'right'});y=38;
-  doc.setDrawColor(...ink);doc.setLineWidth(.7);doc.line(14,y,right,y);y+=5;
-  const bar=title=>{doc.setFillColor(...soft);doc.setDrawColor(...line);doc.rect(14,y,182,8,'FD');doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(title,17,y+5.3);y+=8};
-  const wrapped=(text,width)=>doc.splitTextToSize(String(text||''),width);
-  bar('PROVIDER DETAILS');doc.setDrawColor(...line);doc.rect(14,y,182,25);doc.line(126,y,126,y+25);doc.setFontSize(8);doc.setFont('helvetica','bold');doc.text(biz.legal_name||biz.name,17,y+6);doc.setFont('helvetica','normal');doc.text(wrapped(biz.address?`ADDRESS: ${biz.address}`:'ADDRESS: -',105),17,y+11);doc.text(`GSTIN/UIN: ${biz.gstin||'-'}`,17,y+21);doc.text(`CONTACT: ${biz.owner||biz.name}`,129,y+7);doc.text(`PH: ${biz.phone||'-'}`,129,y+13);if(biz.email)doc.text(`EMAIL: ${biz.email}`,129,y+19);y+=30;
-  doc.setFillColor(...soft);doc.rect(14,y,82,8,'F');doc.rect(96,y,100,8,'F');doc.rect(14,y,182,53);doc.line(96,y,96,y+53);doc.line(14,y+8,196,y+8);doc.setFont('helvetica','bold');doc.text('INVOICE & PAYMENT METADATA',17,y+5.3);doc.text('BILL TO (CUSTOMER DETAILS)',99,y+5.3);doc.setFont('helvetica','normal');doc.text(`Invoice No.: ${invoice.number}`,17,y+14);doc.text(`Bill Date: ${displayDate(invoice.date)}`,17,y+20);doc.text(`Billing Period: ${invoiceBillingPeriod(invoice)}`,17,y+26);doc.text('Payment Terms: Due upon receipt',17,y+32);doc.text(`Place of Supply: ${invoice.place||'-'}`,17,y+38);doc.setFont('helvetica','bold');doc.text(`Total Amount Due: INR ${Number(invoice.totals.total).toFixed(2)}`,17,y+47);doc.text(wrapped(`Bill To: ${customer?.name||'Customer'}`,92),99,y+14);doc.setFont('helvetica','normal');doc.text(wrapped(`Address: ${customer?.address||'-'}`,92),99,y+20);doc.text(`GSTIN: ${customer?.gstin||'-'}`,99,y+33);doc.text(`Phone: ${customer?.phone||'-'}`,99,y+39);y+=58;
-  const cols=[14,73,134,160,196];doc.setFillColor(...ink);doc.rect(14,y,182,9,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.text('Date',43.5,y+6,{align:'center'});doc.text('Description',103.5,y+6,{align:'center'});doc.text('Unit Price',147,y+6,{align:'center'});doc.text('Amount',178,y+6,{align:'center'});y+=9;doc.setTextColor(...ink);
-  invoice.lines.forEach((item,index)=>{const calc=lineCalc(item),dateLines=wrapped(index===0?servicePeriodLabel(invoice):'',53),desc=wrapped(pdfLineDescription(invoice,item),55),h=Math.max(22,dateLines.length*4.2+8,desc.length*4.2+8);doc.setDrawColor(...line);doc.rect(14,y,182,h);cols.slice(1,-1).forEach(x=>doc.line(x,y,x,y+h));doc.setFont('helvetica','bold');doc.text(dateLines,17,y+8);doc.text(desc,76,y+8);doc.text(Number(item.rate).toFixed(0),157,y+8,{align:'right'});doc.text(`INR ${calc.base.toFixed(2)}`,193,y+8,{align:'right'});doc.setFontSize(7);doc.setTextColor(...muted);doc.text(`GST ${item.tax}%`,76,y+h-3);doc.setFontSize(8);doc.setTextColor(...ink);y+=h});
-  const summary=[['Subtotal',invoice.totals.subtotal],['Discount',-invoice.totals.discount],['GST',invoice.totals.tax]];summary.forEach(([label,value])=>{doc.setDrawColor(...line);doc.rect(126,y,70,7);doc.text(label,129,y+4.8);doc.text(`INR ${Number(value).toFixed(2)}`,193,y+4.8,{align:'right'});y+=7});doc.setFillColor(...soft);doc.setDrawColor(...ink);doc.rect(14,y,182,10,'FD');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Total Amount Due',43,y+6.7);doc.text(`INR ${Number(invoice.totals.total).toFixed(2)}`,193,y+6.7,{align:'right'});y+=15;
+  // 3-Column Info Grid
+  const col1W=60,col2W=60,col3W=fullW-col1W-col2W;
+  const x1=left,x2=left+col1W,x3=x2+col2W;
+  doc.setFillColor(...soft);doc.setDrawColor(...line);
+  doc.rect(left,y,fullW,8,'FD');
+  doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...navy);
+  doc.text('PROVIDER DETAILS',x1+3,y+5.3);
+  doc.text('BILL TO (CUSTOMER DETAILS)',x2+3,y+5.3);
+  doc.text('INVOICE & SUPPLY METADATA',x3+3,y+5.3);
+
+  const bodyY=y+8;
   doc.setFontSize(8);
-  if(biz.bank||biz.account){
-    bar('PAYMENT & SETTLEMENT SUMMARY');
-    const rows=[['Total Amount (In Words)',numberWords(invoice.totals.total)],['Bank Name',biz.bank||'-'],['Branch',biz.branch||'-'],['Account No',biz.account||'-'],['IFSC Code',biz.ifsc||'-']];
-    rows.forEach(([label,value])=>{doc.setDrawColor(...line);doc.rect(14,y,182,8);doc.line(75,y,75,y+8);doc.setFont('helvetica','bold');doc.text(label,17,y+5.3);doc.setFont('helvetica','normal');doc.text(value,78,y+5.3);y+=8});
-  }else{
-    bar('PAYMENT & SETTLEMENT SUMMARY');
-    doc.setDrawColor(...line);doc.rect(14,y,182,8);doc.line(75,y,75,y+8);doc.setFont('helvetica','bold');doc.text('Total Amount (In Words)',17,y+5.3);doc.setFont('helvetica','normal');doc.text(numberWords(invoice.totals.total),78,y+5.3);y+=8;
-  }
-  doc.setFont('helvetica','italic');doc.setTextColor(...muted);doc.text(invoice.notes||`Thank you for choosing ${biz.name}.`,105,Math.min(y+10,278),{align:'center'});doc.setDrawColor(...line);doc.line(14,287,196,287);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text(`${biz.name} - Invoice ${invoice.number}`,14,292);doc.text('Page 1 of 1',196,292,{align:'right'});
-  doc.save(`${String(invoice.number||'invoice').replaceAll('/','-')}.pdf`);toast('Invoice PDF downloaded');
+  const drawBlock=(x,w,entries)=>{
+    let cy=bodyY+5.5;
+    entries.forEach(({label,value,bold,gap=4.3})=>{
+      const lines=wrapped(label?`${label} ${value}`:value,w-6);
+      doc.setFont('helvetica',bold?'bold':'normal');
+      doc.setTextColor(...ink);
+      doc.text(lines,x+3,cy);
+      cy+=lines.length*3.8+(gap-3.8);
+    });
+    return cy-bodyY+2;
+  };
+
+  const h1=drawBlock(x1,col1W,[
+    {value:biz.owner||biz.name,bold:true,gap:4.5},
+    {value:biz.address||'-',gap:4.5},
+    {label:'GSTIN/UIN:',value:biz.gstin||'-',gap:4.2},
+    {label:'Contact:',value:biz.owner||biz.name,gap:4.2},
+    {label:'Phone:',value:biz.phone||'-',gap:4.2},
+    ...(biz.email?[{label:'Email:',value:biz.email,gap:4.2}]:[])
+  ]);
+  const h2=drawBlock(x2,col2W,[
+    {value:customer?.name||'Customer',bold:true,gap:4.8},
+    {value:customer?.address||'-',gap:4.8},
+    {label:'GSTIN:',value:customer?.gstin||'-',gap:4.4},
+    {label:'Phone:',value:customer?.phone||'-',gap:4.4}
+  ]);
+  const h3=drawBlock(x3,col3W,[
+    {label:'Invoice No.:',value:invoice.number||'-',gap:4.4},
+    {label:'Bill Date:',value:displayDate(invoice.date),gap:4.4},
+    {label:'Billing Period:',value:invoiceBillingPeriod(invoice),gap:4.4},
+    {label:'Payment Terms:',value:'Due upon receipt',gap:4.4},
+    {label:'Place of Supply:',value:invoice.place||'-',gap:4.4}
+  ]);
+  const boxH=Math.max(h1,h2,h3,32);
+  doc.setDrawColor(...line);
+  doc.rect(left,bodyY,fullW,boxH);
+  doc.line(x2,y,x2,bodyY+boxH);
+  doc.line(x3,y,x3,bodyY+boxH);
+  y=bodyY+boxH+6;
+
+  // Line Items Table
+  const tCols=[left,left+10,left+42,left+114,left+130,left+158,right];
+  doc.setFillColor(...navy);doc.rect(left,y,fullW,9,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(8);
+  doc.text('#',(tCols[0]+tCols[1])/2,y+6,{align:'center'});
+  doc.text('Service Period',tCols[1]+3,y+6);
+  doc.text('Description of Services',tCols[2]+3,y+6);
+  doc.text('Qty',(tCols[3]+tCols[4])/2,y+6,{align:'center'});
+  doc.text('Rate',tCols[5]-3,y+6,{align:'right'});
+  doc.text('Amount',tCols[6]-3,y+6,{align:'right'});
+  y+=9;
+
+  const periodStr=invoiceBillingPeriod(invoice);
+  invoice.lines.forEach((item,index)=>{
+    const calc=lineCalc(item);
+    const periodLines=index===0?wrapped(periodStr,tCols[2]-tCols[1]-6):[];
+    const descLines=wrapped(item.description||'Item / service',tCols[3]-tCols[2]-6);
+    const taxNote=`GST @ ${Number(item.tax??0)}%${Number(item.discount||0)>0?` • Discount ${item.discount}%`:''}`;
+    const rowH=Math.max(18,periodLines.length*4+6,descLines.length*4+11);
+    doc.setDrawColor(...line);doc.rect(left,y,fullW,rowH);
+    tCols.slice(1,-1).forEach(cx=>doc.line(cx,y,cx,y+rowH));
+
+    doc.setTextColor(...ink);doc.setFont('helvetica','normal');doc.setFontSize(8);
+    doc.text(String(index+1),(tCols[0]+tCols[1])/2,y+6,{align:'center'});
+    if(periodLines.length)doc.text(periodLines,tCols[1]+3,y+6);
+    doc.setFont('helvetica','bold');doc.text(descLines,tCols[2]+3,y+6);
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...muted);
+    doc.text(taxNote,tCols[2]+3,y+6+descLines.length*4+1.5);
+    doc.setFontSize(8);doc.setTextColor(...ink);
+    doc.text(String(item.qty||1),(tCols[3]+tCols[4])/2,y+6,{align:'center'});
+    doc.text(inr(item.rate),tCols[5]-3,y+6,{align:'right'});
+    doc.text(inr(calc.base),tCols[6]-3,y+6,{align:'right'});
+    y+=rowH;
+  });
+  y+=6;
+
+  // Payment & Bank Settlement Details (Left) + Totals (Right)
+  const splitX=left+100,rightW=right-splitX;
+  const custState=String(customer?.gstin||'').trim().slice(0,2);
+  const bizState=String(biz.gstin||'').trim().slice(0,2);
+  const isInterState=custState&&bizState&&custState!==bizState;
+  const taxRates=[...new Set(invoice.lines.map(l=>Number(l.tax??0)))];
+  const taxPrefix=isInterState?'IGST':'GST';
+  const taxLabel=taxRates.length===1?`${taxPrefix} (${taxRates[0]}%)`:taxPrefix;
+
+  const wordsLines=wrapped(numberWords(invoice.totals.total),rightW-6);
+  const totalsRows=[
+    ['Taxable Subtotal',inr(invoice.totals.subtotal),false],
+    ['Discount',inr(invoice.totals.discount),false],
+    [taxLabel,inr(invoice.totals.tax),false],
+    ['Total Amount Due',inr(invoice.totals.total),true]
+  ];
+  const totalsTableH=totalsRows.length*8;
+  const wordsBlockH=7+wordsLines.length*4+3;
+  const summaryH=Math.max(46,totalsTableH+wordsBlockH);
+
+  doc.setDrawColor(...line);
+  doc.rect(left,y,fullW,summaryH);
+  doc.line(splitX,y,splitX,y+summaryH);
+
+  // Left: Bank Details
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...navy);
+  doc.text('PAYMENT & BANK SETTLEMENT DETAILS',left+3,y+6);
+  const bankItems=[
+    ['Account Holder:',biz.owner?`${biz.owner} / ${biz.name}`:biz.name],
+    ['Bank Name:',biz.bank||'-'],
+    ['Branch:',biz.branch||'-'],
+    ['Account No.:',biz.account||'-'],
+    ['IFSC Code:',biz.ifsc||'-']
+  ];
+  let by=y+13;
+  doc.setFontSize(8);
+  bankItems.forEach(([lbl,val])=>{
+    doc.setFont('helvetica','bold');doc.setTextColor(...ink);doc.text(lbl,left+3,by);
+    const lw=doc.getTextWidth(lbl+' ');
+    doc.setFont('helvetica','normal');doc.text(String(val),left+3+lw,by);
+    by+=5.5;
+  });
+
+  // Right: Totals + In Words
+  let ty=y;
+  totalsRows.forEach(([lbl,val,isGrand])=>{
+    if(isGrand){
+      doc.setFillColor(...soft);doc.rect(splitX,ty,rightW,8,'F');
+      doc.setDrawColor(...ink);doc.line(splitX,ty,right,ty);doc.line(splitX,ty+8,right,ty+8);
+      doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...navy);
+    }else{
+      doc.setDrawColor(...line);doc.line(splitX,ty+8,right,ty+8);
+      doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...ink);
+    }
+    doc.text(lbl,splitX+3,ty+5.4);
+    doc.text(val,right-3,ty+5.4,{align:'right'});
+    ty+=8;
+  });
+  doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...ink);
+  doc.text('Total Amount (In Words):',splitX+3,ty+5.5);
+  doc.setFont('helvetica','normal');doc.setTextColor(...muted);
+  doc.text(wordsLines,splitX+3,ty+10);
+
+  y+=summaryH+10;
+
+  // Declaration & Signature
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...ink);
+  doc.text(`For ${biz.name.toUpperCase()}`,right,y,{align:'right'});
+
+  const declText=invoice.notes?.trim()
+    ?`${invoice.notes.trim()}`
+    :'Certified that the particulars given above are true and correct, and the amount indicated represents the price actually charged for the services rendered.';
+  const declLines=wrapped(`Declaration: ${declText}`,98);
+  doc.setFont('helvetica','normal');doc.setFontSize(7.8);doc.setTextColor(...muted);
+  doc.text(declLines,left,y+8);
+
+  const sigY=y+18;
+  doc.setDrawColor(...ink);doc.setLineWidth(0.4);doc.line(right-60,sigY,right,sigY);
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...ink);
+  doc.text(`Authorized Signatory (${biz.owner||biz.name})`,right,sigY+5,{align:'right'});
+
+  // Footer
+  doc.setDrawColor(...line);doc.setLineWidth(0.3);doc.line(left,285,right,285);
+  doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...muted);
+  doc.text(`${biz.name} — Tax Invoice ${invoice.number} | Thank you for your business.`,left,290);
+  doc.text('Page 1 of 1',right,290,{align:'right'});
+
+  doc.save(`Tax_Invoice_${String(invoice.number||'invoice').replaceAll('/','-')}.pdf`);
+  toast('Invoice PDF downloaded');
 }
 
 $('#downloadDraft').onclick=()=>{
