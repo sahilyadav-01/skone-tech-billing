@@ -1,59 +1,59 @@
 # SK One Tech Billing
 
-A lightweight, modern browser-based billing and GST invoicing application designed for businesses, computer repair centers, IT support providers, product sellers, and freelance services.
+A modern, responsive browser-based billing and GST invoicing platform designed for computer repair centers, IT support providers, electronics retail, service workshops, and small-to-medium businesses.
 
 **Author:** Sahil Yadav<br>
 **Copyright:** © 2026 SK One Tech Support. All rights reserved.<br>
-**Last Updated:** November 25, 2026
+**Contact:** [skonetechsupport@gmail.com](mailto:skonetechsupport@gmail.com)<br>
+**Last Updated:** November 30, 2026
 
 ---
 
 ## ✨ Features
 
 - **Company Profile & Custom Branding:**
-  - Upload custom company logo (PNG, JPG, WebP) with automatic scaling and live preview.
-  - Complete business profile: Display Name, Legal Name, GSTIN, Phone, Email, and Business Address.
-  - Bank settlement details on invoices: Bank Name, Branch, Account Number, and IFSC Code.
+  - Custom company logo upload (PNG, JPG, WebP) with live preview and automatic scaling.
+  - Complete business profile: Display Name, Legal Name, GSTIN, Phone, Email, and Registered Address.
+  - Bank settlement details on customer bills: Bank Name, Branch, Account Number, and IFSC Code.
   - Custom invoice prefix configuration (e.g., `INV`, `SK`, `BILL`).
 
 - **Dynamic GST Invoicing:**
-  - Live itemized invoicing with custom descriptions, quantity, unit rate, percentage discount, and GST rate (0%, 5%, 12%, 18%, 28%).
-  - Live calculations for Subtotal, Discount, GST Tax, and Grand Total.
-  - Auto-generated number-to-words currency breakdown (Indian Rupees / Lakhs / Crores).
-  - Branded PDF downloads generated client-side via jsPDF.
-  - Formatted Print Preview ready for direct thermal or A4 printing.
+  - Live itemized invoicing with custom descriptions, quantity, unit rate, percentage discount, and GST slabs (0%, 5%, 12%, 18%, 28%).
+  - Real-time calculations for Subtotal, Discount, CGST/SGST/IGST breakdown, and Grand Total.
+  - Automatic number-to-words currency breakdown in Indian Rupees (Lakhs & Crores).
+  - Client-side branded PDF generation via jsPDF with zero server-side exposure.
+  - Formatted Print Preview ready for direct thermal receipt or standard A4 printing.
 
 - **Invoice Management & History (Full CRUD):**
   - **Live Search & Filter:** Instant search by invoice number or customer name.
-  - **Edit Invoice:** Reopen any saved bill in the invoice builder, adjust line items, rates, or customers, and update records seamlessly.
-  - **Delete Invoice:** Remove cancelled or void bills with instant dashboard revenue recalculation.
-  - **Quick Status Toggle:** 1-click "Mark as paid" directly from the invoice ledger.
+  - **Edit Invoices:** Reopen any previously saved invoice in the editor, adjust lines or prices, and update records.
+  - **Delete Invoices:** Remove void or cancelled bills with immediate dashboard turnover recalculation.
+  - **Quick Status Toggle:** 1-click "Mark as paid" action directly from the ledger.
 
-- **Customer Management & Quick Editing:**
-  - Add new clients with contact phone numbers, GSTIN, and billing addresses.
-  - **Inline Editing:** 1-click **Edit** button auto-populates the form for rapid updates.
-  - Form state management with "Cancel edit" support and active row highlights.
+- **Customer Directory & Quick Editing:**
+  - Save customer accounts with contact phone numbers, GSTIN, and billing addresses.
+  - **Inline Editing:** 1-click **Edit** button auto-populates the form for fast updates.
+  - Form state management with "Cancel edit" support and active row highlight.
   - Live synchronization across invoice creation dropdowns.
 
-- **Catalogue & Price List:**
-  - Save recurring products and service rates with default GST slabs.
-  - Fast item lookup and 1-click insertion into invoices.
+- **Catalogue & Price List (Items & Services):**
+  - Save recurring repair services, hardware parts, and rate cards with default tax slabs.
+  - Rapid 1-click insertion into invoices.
 
 - **Strict Multi-Tenant Data Isolation:**
   - Complete data privacy: customers, items/catalogue, invoices, and business profiles are 100% isolated per company workspace.
-  - Database-level isolation enforced through Supabase Row Level Security (RLS).
-  - Zero data bleed or merging between separate business accounts.
+  - Database-level isolation enforced through Supabase PostgreSQL Row Level Security (RLS).
+  - Zero cross-company data bleed or merging between separate accounts.
+
+- **Dual-Mode Operation (Cloud + Local Offline):**
+  - **Cloud Sync:** Secure email/password authentication synchronized via Supabase.
+  - **Instant Local/Offline Mode:** 1-click access without cloud dependencies when offline or testing.
+  - Resilient local browser caching (`localStorage`) alongside Supabase sync.
 
 - **Privacy Policy & Legal Trust:**
-  - Integrated **Privacy Policy & Terms** modal dialog accessible from the login page and workspace.
+  - Integrated **Privacy Policy & Terms** modal dialog accessible on the login screen and workspace.
   - Dedicated in-dashboard **Legal & Trust** view (`#privacy`) detailing data protection standards.
-  - Comprehensive documentation in [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md).
-
-- **Fast Authentication & Offline Access:**
-  - Email/password authentication with cloud workspace synchronization.
-  - Password visibility toggle (Show/Hide) and Forgot Password reset flow.
-  - **Instant Local/Offline Mode:** 1-click access without cloud dependencies when offline or testing.
-  - Resilient local browser caching (`localStorage`) alongside Supabase cloud sync.
+  - Standalone documentation in [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md).
 
 - **Modern Light Green Mint UI:**
   - Clean, fresh mint & emerald color palette tailored for high-contrast brand logo display.
@@ -74,7 +74,7 @@ skone-tech-billing/
 │   ├── schema.sql                  # Main database schema with Row Level Security (RLS)
 │   └── multi_company_migration.sql # Migration script for company profiles & multi-tenancy
 ├── tools/
-│   ├── build_invoice_pdf.py        # Python CLI utility for generating invoices
+│   ├── build_invoice_pdf.py        # Python CLI utility for generating invoices via ReportLab
 │   └── inspect_invoice.py          # Script for verifying invoice calculations & layout
 ├── app.js                          # Core billing logic, calculations, invoice & customer CRUD, PDF export
 ├── auth.js                         # Authentication, workspace provisioning, and session manager
@@ -136,7 +136,7 @@ npx serve -l 4173
 
 ## 🏢 Setting Up Your Company Profile
 
-1. Sign in or choose **⚡ Continue in Offline / Local Mode**.
+1. Sign in or choose **⚡ Enter Workspace (Instant / Local Mode)**.
 2. Click **⚙ Company Profile** in the left sidebar (or click the hero button on the Dashboard).
 3. **Upload Logo:** Click **Choose logo** to upload your brand mark. It will automatically be formatted and previewed.
 4. **Enter Details:** Fill in your display name, legal business name, GSTIN, phone, email, and billing address.
@@ -157,6 +157,15 @@ npx serve -l 4173
 
 ---
 
+## 📦 Managing Items & Services
+
+1. Navigate to **Items & Services** from the left navigation sidebar.
+2. **Add Item:** Enter Item Name (e.g., *Laptop Screen Replacement*, *RAM Upgrade*, *Annual Maintenance*), Rate (₹), and default GST rate (0%, 5%, 12%, 18%, 28%).
+3. Click **Save item** to register it in your reusable catalogue.
+4. **Delete Item:** Click **Delete** on any catalogue item to retire it.
+
+---
+
 ## 🧾 Creating & Managing Invoices
 
 ### 1. Creating a New Invoice
@@ -167,7 +176,7 @@ npx serve -l 4173
    - Adjust quantity, rate (₹), discount (%), and GST slab.
    - Add multiple lines using **＋ Add item**.
 4. Review live totals on the summary panel (Subtotal, Tax breakdown, and Grand Total).
-5. Click **Download PDF** for client export or **Save invoice** to record it.
+5. Click **Download PDF** for client export or **Save invoice** to record it in your ledger.
 
 ### 2. Editing an Existing Invoice
 1. Go to **Invoices** from the sidebar.
@@ -178,7 +187,16 @@ npx serve -l 4173
 ### 3. Printing & Status Tracking
 - Click **Print** to open the browser print dialog formatted for A4 or thermal receipt printers.
 - Click **Mark paid** to update payment status and dashboard collections.
-- Click **Delete** to remove obsolete bills.
+- Click **Delete** to remove obsolete bills with automatic revenue recalculation.
+
+---
+
+## 🐍 Python PDF Utilities
+
+The repository includes standalone Python utilities in the `tools/` directory for automated batch invoice generation and inspection:
+
+- **`tools/build_invoice_pdf.py`**: Generates high-fidelity, styled PDF invoices using ReportLab.
+- **`tools/inspect_invoice.py`**: Extracts and validates invoice spreadsheet calculations, rendering pages for visual inspection via PyMuPDF.
 
 ---
 
@@ -195,8 +213,8 @@ npx serve -l 4173
 
 ---
 
-## 📄 License
+## 📄 License & Contact
 
 This software and its source code are proprietary. See [LICENSE](LICENSE) for complete terms.<br>
 Copyright © 2026 SK One Tech Support. Developed by **Sahil Yadav**.<br>
-Contact: [skonetechsupport@gmail.com](mailto:skonetechsupport@gmail.com)
+Inquiries & Support: [skonetechsupport@gmail.com](mailto:skonetechsupport@gmail.com)
