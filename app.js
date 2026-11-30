@@ -190,23 +190,29 @@ function initInvoice(){
     itemId:firstItem?.id||'',
     description:firstItem?.name||'Item / Service',
     qty:1,
-    rate:firstItem?.rate||0,
-    tax:firstItem?.tax||18,
+    rate:firstItem?.rate??0,
+    tax:firstItem?.tax??18,
     discount:0
   }];
   renderLines();
 }
 
+const GST_SLABS=[0,5,12,18,28];
+
 function renderLines(){
   const host=$('#lineItems');
-  host.innerHTML=draft.lines.map((l,i)=>`<div class="line-item" data-id="${l.id}"><div><small>Item / service</small><select data-k="itemId"><option value="">Custom item</option>${state.items.map(x=>`<option value="${x.id}" ${x.id===l.itemId?'selected':''}>${esc(x.name)}</option>`).join('')}</select><small class="description-label">Description</small><input data-k="description" type="text" value="${esc(l.description||'')}" placeholder="Type service description" autocomplete="off"></div><div><small>Qty</small><input data-k="qty" type="number" min="1" value="${l.qty}"></div><div><small>Rate</small><input data-k="rate" type="number" min="0" value="${l.rate}"></div><div><small>Disc. %</small><input data-k="discount" type="number" min="0" max="100" value="${l.discount}"></div><div class="line-total"><small>Total</small><input readonly value="${money(lineCalc(l).total)}"></div><button class="remove-line" title="Remove">×</button></div>`).join('');
+  host.innerHTML=draft.lines.map((l,i)=>{
+    const taxVal=Number(l.tax??18);
+    const slabs=GST_SLABS.includes(taxVal)?GST_SLABS:[...GST_SLABS,taxVal].sort((a,b)=>a-b);
+    return `<div class="line-item" data-id="${l.id}"><div><small>Item / service</small><select data-k="itemId"><option value="">Custom item</option>${state.items.map(x=>`<option value="${x.id}" ${x.id===l.itemId?'selected':''}>${esc(x.name)}</option>`).join('')}</select><small class="description-label">Description</small><input data-k="description" type="text" value="${esc(l.description||'')}" placeholder="Type service description" autocomplete="off"></div><div><small>Qty</small><input data-k="qty" type="number" min="1" value="${l.qty}"></div><div><small>Rate</small><input data-k="rate" type="number" min="0" value="${l.rate}"></div><div><small>Disc. %</small><input data-k="discount" type="number" min="0" max="100" value="${l.discount}"></div><div><small>GST %</small><select data-k="tax">${slabs.map(s=>`<option value="${s}" ${s===taxVal?'selected':''}>${s}%</option>`).join('')}</select></div><div class="line-total"><small>Total</small><input readonly value="${money(lineCalc(l).total)}"></div><button class="remove-line" title="Remove">×</button></div>`;
+  }).join('');
   host.querySelectorAll('input[data-k],select[data-k]').forEach(el=>el.onchange=()=>{
     const row=el.closest('.line-item');
     const line=draft.lines.find(x=>x.id===row.dataset.id);
-    line[el.dataset.k]=el.type==='number'?Number(el.value):el.value;
+    line[el.dataset.k]=(el.type==='number'||el.dataset.k==='tax')?Number(el.value):el.value;
     if(el.dataset.k==='itemId'&&el.value){
       const item=state.items.find(x=>x.id===el.value);
-      Object.assign(line,{description:item.name,rate:item.rate,tax:item.tax});
+      if(item)Object.assign(line,{description:item.name,rate:item.rate,tax:Number(item.tax??18)});
     }
     renderLines();
   });
