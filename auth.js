@@ -6,6 +6,8 @@
   const companyReady=new Promise(resolve=>{resolveCompany=resolve});
 
   const el=id=>document.getElementById(id);
+  const esc=s=>String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  const safeLogoSrc=src=>typeof src==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(src.trim())?src.trim():'assets/skone-logo.webp';
   const message=(text,type='')=>{
     const node=el('authMessage');
     if(!node)return;
@@ -113,12 +115,12 @@
     el('accountEmail').textContent=user.email||'';
     const switcher=el('companySwitcher');
     if(switcher){
-      switcher.innerHTML=companies.map(item=>`<option value="${item.company.id}" ${item.company.id===company.id?'selected':''}>${item.company.name}</option>`).join('');
+      switcher.innerHTML=companies.map(item=>`<option value="${esc(item.company.id)}" ${item.company.id===company.id?'selected':''}>${esc(item.company.name)}</option>`).join('');
       switcher.onchange=()=>switchCompany(switcher.value);
     }
     const sidebarLogo=el('sidebarLogo');
     if(sidebarLogo){
-      sidebarLogo.src=company.logo_data||'assets/skone-logo.webp';
+      sidebarLogo.src=safeLogoSrc(company.logo_data);
       sidebarLogo.alt=company.name||'Company Logo';
     }
   }
@@ -152,7 +154,7 @@
     const requestedId=localStorage.getItem(activeKey);
     const active=memberships.find(item=>item.company.id===requestedId)||memberships[0];
     const cachedProfile=JSON.parse(localStorage.getItem(`skoneCompanyProfile:${active.company.id}`)||'null');
-    company=cachedProfile?{...active.company,...cachedProfile}:active.company;
+    company=cachedProfile?{...cachedProfile,...active.company}:active.company;
     role=active.role;
     localStorage.setItem(activeKey,company.id);
     el('authScreen').classList.add('is-hidden');
@@ -191,23 +193,19 @@
     if(payload.name.length<2)throw new Error('Company name must be at least 2 characters.');
     payload.invoice_prefix=String(payload.invoice_prefix||'INV').trim().toUpperCase();
 
+    if(payload.logo_data&&safeLogoSrc(payload.logo_data)==='assets/skone-logo.webp'){
+      payload.logo_data=null;
+    }
+
     const cacheKey=`skoneCompanyProfile:${company.id}`;
     const merged={...company,...payload};
-    localStorage.setItem(cacheKey,JSON.stringify(merged));
-    company=merged;
 
     if(client&&user?.id!=='guest-user'){
-      try{
-        const {data,error}=await client.from('companies').update(payload).eq('id',company.id).select().single();
-        if(!error&&data){
-          company={...merged,...data};
-        }else if(error){
-          console.warn('Update remote company error, trying basic update fallback:',error);
-          await client.from('companies').update({name:payload.name}).eq('id',company.id);
-        }
-      }catch(err){
-        console.warn('Supabase update company failed, fallback to local cache:',err);
-      }
+      const {data,error}=await client.from('companies').update(payload).eq('id',company.id).select().single();
+      if(error)throw new Error(error.message||'Failed to save company profile to cloud.');
+      company=data?{...merged,...data}:merged;
+    }else{
+      company=merged;
     }
     localStorage.setItem(cacheKey,JSON.stringify(company));
     const active=companies.find(item=>item.company.id===company.id);
