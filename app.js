@@ -10,33 +10,34 @@ const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:
 const save=()=>{localStorage.setItem(storageKey,JSON.stringify(state));window.billingBackend?.saveState(state).catch(error=>toast(`Cloud sync failed: ${error.message}`))};
 const toast=t=>{const el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)};
 const esc=s=>String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+const safeLogoSrc=src=>typeof src==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(src.trim())?src.trim():'';
 
 function getActiveBusiness(){
   const comp=window.billingBackend?.company||{};
-  const isDefaultSkone=(comp.name||'').toLowerCase().includes('sk one');
   return {
     name: comp.name || 'Your Company',
     legal_name: comp.legal_name || comp.name || 'Your Company',
-    address: comp.address || (isDefaultSkone ? '025, Yadav Niwas, Block A, Vpo. PALWA, ALWAR, RAJASTHAN-301706' : ''),
-    gstin: comp.gstin || (isDefaultSkone ? '08BNBPY5978C1ZH' : ''),
-    owner: comp.legal_name || comp.name || (isDefaultSkone ? 'SAHIL YADAV' : ''),
-    phone: comp.phone || (isDefaultSkone ? '8290500635' : ''),
+    address: comp.address || '',
+    gstin: comp.gstin || '',
+    owner: comp.legal_name || comp.name || '',
+    phone: comp.phone || '',
     email: comp.email || '',
     invoice_prefix: comp.invoice_prefix || 'INV',
-    bank: comp.bank_name || (isDefaultSkone ? 'STATE BANK OF INDIA' : ''),
-    branch: comp.bank_branch || (isDefaultSkone ? 'PALAVA, ALWAR' : ''),
-    account: comp.bank_account || (isDefaultSkone ? '45126444407' : ''),
-    ifsc: comp.bank_ifsc || (isDefaultSkone ? 'SBIN0032434' : ''),
-    logo: comp.logo_data || null
+    bank: comp.bank_name || '',
+    branch: comp.bank_branch || '',
+    account: comp.bank_account || '',
+    ifsc: comp.bank_ifsc || '',
+    logo: safeLogoSrc(comp.logo_data) || null
   };
 }
 
 function updateBrandDisplay(){
   const comp=window.billingBackend?.company||{};
   const brandContainer=$('#brandContainer');
+  const logoUrl=safeLogoSrc(comp.logo_data);
   if(brandContainer){
-    if(comp.logo_data){
-      brandContainer.innerHTML=`<img id="sidebarLogo" src="${comp.logo_data}" alt="${esc(comp.name)}" style="max-height:48px;max-width:180px;object-fit:contain;display:block">`;
+    if(logoUrl){
+      brandContainer.innerHTML=`<img id="sidebarLogo" src="${logoUrl}" alt="${esc(comp.name)}" style="max-height:48px;max-width:180px;object-fit:contain;display:block">`;
     }else{
       const isDefaultSkone=(comp.name||'').toLowerCase().includes('sk one');
       if(isDefaultSkone){
@@ -55,7 +56,7 @@ function updateBrandDisplay(){
   }
   const preview=$('#companyLogoPreview');
   if(preview&&!currentLogoData){
-    preview.src=comp.logo_data||'assets/skone-logo.webp';
+    preview.src=logoUrl||'assets/skone-logo.webp';
   }
   $('#companyName').textContent=comp.name||'Company workspace';
   const activeView=$('.view.active')?.id;
@@ -209,10 +210,14 @@ function renderLines(){
   host.querySelectorAll('input[data-k],select[data-k]').forEach(el=>el.onchange=()=>{
     const row=el.closest('.line-item');
     const line=draft.lines.find(x=>x.id===row.dataset.id);
-    line[el.dataset.k]=(el.type==='number'||el.dataset.k==='tax')?Number(el.value):el.value;
+    let val=(el.type==='number'||el.dataset.k==='tax')?Number(el.value):el.value;
+    if(el.dataset.k==='qty')val=Math.max(1,Number.isFinite(val)?val:1);
+    if(el.dataset.k==='rate')val=Math.max(0,Number.isFinite(val)?val:0);
+    if(el.dataset.k==='discount')val=Math.min(100,Math.max(0,Number.isFinite(val)?val:0));
+    line[el.dataset.k]=val;
     if(el.dataset.k==='itemId'&&el.value){
       const item=state.items.find(x=>x.id===el.value);
-      if(item)Object.assign(line,{description:item.name,rate:item.rate,tax:Number(item.tax??18)});
+      if(item)Object.assign(line,{description:item.name,rate:Math.max(0,Number(item.rate)||0),tax:Number(item.tax??18)});
     }
     renderLines();
   });
@@ -252,12 +257,20 @@ $('#addLine').onclick=()=>{
 
 $('#saveInvoice').onclick=()=>{
   if(!validateBillingDates())return;
-  if(!draft.lines.some(l=>l.rate>0))return toast('Add an item with a price');
+  const invNo=$('#invoiceNo').value.trim();
+  if(!invNo)return toast('Invoice number is required');
+  if(state.invoices.some(x=>x.id!==editingInvoiceId&&String(x.number||'').trim().toLowerCase()===invNo.toLowerCase())){
+    return toast(`Invoice number "${invNo}" already exists`);
+  }
+  if(draft.lines.some(l=>Number(l.qty)<1||Number(l.rate)<0||Number(l.discount||0)<0||Number(l.discount||0)>100)){
+    return toast('Check line items: Qty >= 1, Rate >= 0, Discount 0-100%');
+  }
+  if(!draft.lines.some(l=>Number(l.rate)>0))return toast('Add an item with a price');
   const custId=$('#invoiceCustomer').value||state.customers[0]?.id;
   const existingIndex=editingInvoiceId?state.invoices.findIndex(invoice=>invoice.id===editingInvoiceId):-1;
   const inv={
     id:existingIndex>=0?editingInvoiceId:crypto.randomUUID(),
-    number:$('#invoiceNo').value,
+    number:invNo,
     date:$('#invoiceDate').value,
     billingPeriodStart:$('#billingPeriodStart').value,
     billingPeriodEnd:$('#billingPeriodEnd').value,
@@ -391,6 +404,10 @@ function renderCustomers(){
   $$('[data-del-customer]').forEach(b=>b.onclick=()=>{
     if(state.customers.length===1)return toast('Keep at least one customer');
     const delId=b.dataset.delCustomer;
+    const linkedCount=state.invoices.filter(inv=>inv.customerId===delId).length;
+    if(linkedCount>0&&!window.confirm(`This customer has ${linkedCount} existing invoice(s). Delete customer anyway?`)){
+      return;
+    }
     if($('#editCustomerId')?.value===delId){
       resetCustomerForm();
     }
@@ -444,7 +461,7 @@ function renderInvoices(filter=''){
   h.className=list.length?'':'empty-state';
   h.innerHTML=list.length?`<table class="invoice-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th></th></tr></thead><tbody>${list.map(i=>{
     const c=state.customers.find(x=>x.id===i.customerId);
-    return `<tr><td><b>${i.number}</b></td><td>${esc(c?.name||'Unknown')}</td><td>${new Date(i.date+'T00:00:00').toLocaleDateString('en-IN')}</td><td><b>${money(i.totals.total)}</b></td><td>${badge(i.status)}</td><td><div class="invoice-actions"><button class="mini-btn" data-status="${i.id}">Mark paid</button><button class="mini-btn" data-edit-invoice="${i.id}">Edit</button><button class="mini-btn" data-print="${i.id}">Print</button><button class="mini-btn danger" data-delete-invoice="${i.id}">Delete</button></div></td></tr>`;
+    return `<tr><td><b>${esc(i.number)}</b></td><td>${esc(c?.name||'Unknown')}</td><td>${new Date(i.date+'T00:00:00').toLocaleDateString('en-IN')}</td><td><b>${money(i.totals.total)}</b></td><td>${badge(i.status)}</td><td><div class="invoice-actions"><button class="mini-btn" data-status="${i.id}">Mark paid</button><button class="mini-btn" data-edit-invoice="${i.id}">Edit</button><button class="mini-btn" data-print="${i.id}">Print</button><button class="mini-btn danger" data-delete-invoice="${i.id}">Delete</button></div></td></tr>`;
   }).join('')}</tbody></table>`:'<b>No matching invoices</b><span>Create an invoice for this company to get started.</span>';
   $$('[data-status]').forEach(b=>b.onclick=()=>{
     const i=state.invoices.find(x=>x.id===b.dataset.status);
@@ -499,6 +516,8 @@ function deleteInvoice(id){
 
 function printInvoice(id){
   const i=state.invoices.find(x=>x.id===id),c=state.customers.find(x=>x.id===i.customerId),w=window.open('','_blank');
+  if(!w)return toast('Popup blocked. Please allow popups to print.');
+  w.opener=null;
   const biz=getActiveBusiness();
   const logoHtml=biz.logo
     ? `<img src="${biz.logo}" alt="${esc(biz.name)}" style="max-height:55px;max-width:180px;object-fit:contain;margin-bottom:8px;display:block">`
@@ -583,7 +602,7 @@ function renderDashboard(){
     h.className='card-list';
     h.innerHTML=state.invoices.slice(0,5).map(i=>{
       const c=state.customers.find(x=>x.id===i.customerId);
-      return `<div class="list-row"><div><strong>${i.number} · ${esc(c?.name||'Customer')}</strong><small>${new Date(i.date+'T00:00:00').toLocaleDateString('en-IN')}</small></div><div class="row-actions">${badge(i.status)}<b>${money(i.totals.total)}</b></div></div>`;
+      return `<div class="list-row"><div><strong>${esc(i.number)} · ${esc(c?.name||'Customer')}</strong><small>${new Date(i.date+'T00:00:00').toLocaleDateString('en-IN')}</small></div><div class="row-actions">${badge(i.status)}<b>${money(i.totals.total)}</b></div></div>`;
     }).join('');
   }
 }
@@ -874,7 +893,7 @@ function renderCompanyProfile(){
   $('#profileBankAccount').value=comp.bank_account||'';
   $('#profileBankIfsc').value=comp.bank_ifsc||'';
 
-  currentLogoData=comp.logo_data||'';
+  currentLogoData=safeLogoSrc(comp.logo_data);
   $('#companyLogoPreview').src=currentLogoData||'assets/skone-logo.webp';
   $('#companyRole').textContent=(window.billingBackend?.role||'OWNER').toUpperCase();
   $('#profileMessage').textContent='';
@@ -887,13 +906,20 @@ function initCompanyEvents(){
     logoInput.onchange=e=>{
       const file=e.target.files?.[0];
       if(!file)return;
-      if(!file.type.startsWith('image/')){
-        toast('Please select an image file (PNG, JPG, WebP).');
+      if(!['image/png','image/jpeg','image/webp'].includes(file.type)){
+        toast('Please select a PNG, JPG, or WebP image.');
+        logoInput.value='';
+        return;
+      }
+      if(file.size>500*1024){
+        toast('Logo must be 500 KB or smaller.');
+        logoInput.value='';
         return;
       }
       const reader=new FileReader();
       reader.onload=evt=>{
         const img=new Image();
+        img.onerror=()=>{toast('Could not read the selected image.');logoInput.value='';};
         img.onload=()=>{
           const maxW=500,maxH=250;
           let w=img.width,h=img.height;
@@ -983,9 +1009,9 @@ async function boot(){
     const cloudState=await window.billingBackend.loadState();
     const cachedState=JSON.parse(localStorage.getItem(storageKey)||'null');
 
-    if(cloudState&&Array.isArray(cloudState.customers)&&cloudState.customers.length){
+    if(cloudState&&Array.isArray(cloudState.customers)){
       state=cloudState;
-    }else if(cachedState&&Array.isArray(cachedState.customers)&&cachedState.customers.length){
+    }else if(cachedState&&Array.isArray(cachedState.customers)){
       state=cachedState;
     }else{
       // Clean isolated state for each new company
